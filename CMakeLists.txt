@@ -345,7 +345,8 @@ set_target_properties(static_lib PROPERTIES OUTPUT_NAME ${LIBRARY_NAME} CLEAN_DI
 
 add_library(shared_lib SHARED ${STATIC_LIB_SRC})
 add_library(NuRaft::shared_lib ALIAS shared_lib)
-set_target_properties(shared_lib PROPERTIES OUTPUT_NAME ${LIBRARY_NAME} CLEAN_DIRECT_OUTPUT 1)
+# Different OUTPUT_NAME so static and shared do not both generate nuraft.lib/nuraftd.lib in the same dir.
+set_target_properties(shared_lib PROPERTIES OUTPUT_NAME ${LIBRARY_NAME}_shared CLEAN_DIRECT_OUTPUT 1)
 
 # Include directories are necessary for dependents to use the targets.
 target_include_directories(static_lib
