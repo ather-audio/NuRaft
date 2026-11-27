@@ -122,6 +122,7 @@ struct asio_service_options {
         , worker_start_(nullptr)
         , worker_stop_(nullptr)
         , enable_ssl_(false)
+        , listen_ipv6_(false)
         , skip_verification_(false)
         , write_req_meta_(nullptr)
         , read_req_meta_(nullptr)
@@ -159,6 +160,8 @@ struct asio_service_options {
      * If `true`, enable SSL/TLS secure connection.
      */
     bool enable_ssl_;
+
+    bool listen_ipv6_;
 
     /**
      * If `true`, skip certificate verification.

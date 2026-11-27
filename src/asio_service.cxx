@@ -973,19 +973,46 @@ public:
                        ssl_context& ssl_ctx,
                        ushort port,
                        bool _enable_ssl,
-                       ptr<logger>& l )
+                       ptr<logger>& l,
+                       bool _listen_ipv6 = false )
         : impl_(_impl)
         , io_svc_(io)
         , ssl_ctx_(ssl_ctx)
         , handler_()
         , stopped_(false)
-        , acceptor_(io, asio::ip::tcp::endpoint(asio::ip::tcp::v4(), port))
+        , acceptor_(io)
         , session_id_cnt_(1)
         , ssl_enabled_(_enable_ssl)
         , l_(l)
     {
-        p_in( "Raft ASIO listener initiated, %s",
-              ssl_enabled_ ? "SSL ENABLED" : "UNSECURED" );
+        bool dual_stack = false;
+        if (_listen_ipv6) {
+            try {
+                open_acceptor(asio::ip::tcp::v6(), port);
+                dual_stack = true;
+            } catch (std::exception& ee) {
+                p_wn("IPv6 listener failed (%s), falling back to IPv4", ee.what());
+                asio::error_code ignored;
+                acceptor_.close(ignored);
+            }
+        }
+        if (!dual_stack) {
+            open_acceptor(asio::ip::tcp::v4(), port);
+        }
+        p_in( "Raft ASIO listener initiated, %s, %s",
+              ssl_enabled_ ? "SSL ENABLED" : "UNSECURED",
+              dual_stack ? "IPv6 and IPv4" : "IPv4" );
+    }
+
+    void open_acceptor(const asio::ip::tcp& protocol, ushort port) {
+        asio::ip::tcp::endpoint endpoint(protocol, port);
+        acceptor_.open(endpoint.protocol());
+        if (protocol == asio::ip::tcp::v6()) {
+            acceptor_.set_option(asio::ip::v6_only(false));
+        }
+        acceptor_.set_option(asio::ip::tcp::acceptor::reuse_address(true));
+        acceptor_.bind(endpoint);
+        acceptor_.listen();
     }
 
     __nocopy__(asio_rpc_listener);
@@ -2423,6 +2450,9 @@ ptr<rpc_client> asio_service::create_client(const std::string& endpoint) {
         hostname = (pos2 == std::string::npos)
                    ? endpoint.substr(0, pos)
                    : endpoint.substr(pos2 + 3, pos - pos2 - 3);
+        if (hostname.size() > 2 && hostname.front() == '[' && hostname.back() == ']') {
+            hostname = hostname.substr(1, hostname.size() - 2);
+        }
 
         if (hostname.empty()) break;
         valid_address = true;
@@ -2454,7 +2484,8 @@ ptr<rpc_listener> asio_service::create_rpc_listener( ushort listening_port,
                        impl_->ssl_server_ctx_,
                        listening_port,
                        impl_->my_opt_.enable_ssl_,
-                       l );
+                       l,
+                       impl_->my_opt_.listen_ipv6_ );
     } catch (std::exception& ee) {
         // Most likely exception happens due to wrong endpoint.
         p_er("got exception: %s", ee.what());
