@@ -266,6 +266,12 @@ ptr< cmd_result< ptr<buffer> > > raft_server::send_msg_to_leader
                  cur_pkg->rpc_client_in_use_.size() < max_conns ) {
                 // We can create more connections.
                 ptr<srv_config> srv_conf = c_conf->get_server(leader_id);
+                if (!srv_conf) {
+                    p_wn("leader %d is not in the current config yet, "
+                         "can't forward the request", leader_id);
+                    return cs_new< cmd_result< ptr<buffer> > >
+                           (result, cmd_result_code::NOT_LEADER);
+                }
                 rpc_cli = ctx_->rpc_cli_factory_->create_client
                           ( srv_conf->get_endpoint() );
                 cur_pkg->rpc_client_in_use_.insert(rpc_cli);
@@ -301,6 +307,12 @@ ptr< cmd_result< ptr<buffer> > > raft_server::send_msg_to_leader
             if (rpc_cli->is_abandoned()) {
                 // Abandoned connection, need to reconnect.
                 ptr<srv_config> srv_conf = c_conf->get_server(leader_id);
+                if (!srv_conf) {
+                    p_wn("leader %d is not in the current config yet, "
+                         "can't forward the request", leader_id);
+                    return cs_new< cmd_result< ptr<buffer> > >
+                           (result, cmd_result_code::NOT_LEADER);
+                }
                 rpc_cli = ctx_->rpc_cli_factory_->create_client
                           ( srv_conf->get_endpoint() );
             }
