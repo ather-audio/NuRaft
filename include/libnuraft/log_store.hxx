@@ -167,6 +167,8 @@ public:
      */
     virtual bool compact(ulong last_log_index) = 0;
 
+    virtual bool discard_all() { return false; }
+
     /**
      * Compact the log store by purging all log entries,
      * including the given log index number.

@@ -265,6 +265,26 @@ ptr<resp_msg> raft_server::handle_join_cluster_req(req_msg& req) {
         // MONSTOR-7503: We should not reset it to 0.
         sm_commit_index_.store( initial_commit_index_ );
         quick_commit_index_.store( initial_commit_index_ );
+
+        if ( ctx_->get_params()->discard_own_log_on_join_ &&
+             ( log_store_->next_slot() > 1 ||
+               state_machine_->last_commit_index() > 0 ) ) {
+            ulong own_last_idx = log_store_->next_slot() - 1;
+            if ( log_store_->discard_all() &&
+                 state_machine_->discard_for_join() ) {
+                initial_commit_index_ = 0;
+                precommit_index_ = 0;
+                sm_commit_index_.store(0);
+                quick_commit_index_.store(0);
+                p_in("joining leader %d: discarded this server's own log "
+                     "up to %" PRIu64 " and its state",
+                     req.get_src(), own_last_idx);
+            } else {
+                p_wn("joining leader %d: could not discard this server's "
+                     "own log up to %" PRIu64 "; keeping it",
+                     req.get_src(), own_last_idx);
+            }
+        }
     }
 
     state_->set_voted_for(-1);

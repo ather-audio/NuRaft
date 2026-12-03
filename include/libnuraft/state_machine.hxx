@@ -294,6 +294,8 @@ public:
      */
     virtual ulong last_commit_index() = 0;
 
+    virtual bool discard_for_join() { return false; }
+
     /**
      * Create a snapshot corresponding to the given info.
      *
